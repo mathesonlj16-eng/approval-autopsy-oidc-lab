@@ -164,7 +164,7 @@ python -m pytest -v
 
 Each denied case is checked against the verifier's specific reason, so a test can't pass by failing for the wrong reason. The [Verifier tests](.github/workflows/tests.yml) workflow runs them on every push and pull request.
 
-These tests cover `oidc_verifier.py` only. Replay, approval and artifact checks (runs 2 and 3) happen in the hosted verifier, which is not in this repo.
+The [hosted verifier tests](tests/test_hosted_verifiers.py) use temporary SQLite ledgers to check Run 2 JWT replay and single-use approval, and Run 3 concurrent release and approval reuse. They supply synthetic identity and attestation results at the verifier boundaries. The recorded Actions runs exercised the hosted integration.
 
 ## How this repo protects itself
 
@@ -200,8 +200,6 @@ The lab is a learning exercise and claims no compliance. It relates to these rec
 | OWASP Top 10 CI/CD Security Risks | CICD-SEC-2 identity and access management · CICD-SEC-5 pipeline-based access controls · CICD-SEC-6 credential hygiene · CICD-SEC-9 artifact integrity validation |
 | NIST SP 800-171 Rev 3 / Canada's ITSP.10.171 | 03.05.01 and 03.05.02 identify and authenticate users, processes and devices · 03.05.04 replay-resistant authentication |
 
-The [hosted verifier tests](tests/test_hosted_verifiers.py) use temporary SQLite ledgers to check Run 2 JWT replay and single-use approval, and Run 3 concurrent release and approval reuse. They supply synthetic identity and attestation results at the verifier boundaries. The recorded Actions runs exercised the hosted integration.
-
 ## Code map
 
 | File | Purpose |
@@ -210,7 +208,8 @@ The [hosted verifier tests](tests/test_hosted_verifiers.py) use temporary SQLite
 | [`oidc_probe.py`](oidc_probe.py) | GitHub Actions token requests and negative identity tests |
 | [`alpha-live-client.py`](alpha-live-client.py) | Hosted lab client for approval and authorization cases |
 | [`phase7_client.py`](phase7_client.py) | Disposable-artifact release, replay and substitution test cases |
-| [`tests/`](tests/) | Offline tests for the verifier |
+| [`hosted_verifiers/`](hosted_verifiers/) | Hosted verifier source for runs 2 and 3 |
+| [`tests/`](tests/) | Offline tests for both verifiers |
 | [`.github/workflows/`](.github/workflows/) | GitHub Actions lab workflows, plus tests, CodeQL, Scorecard and signed release |
 | [`SECURITY.md`](SECURITY.md) | How to report a weakness privately |
 | [`docs/images/`](docs/images/) | Result images drawn from the recorded run logs |
@@ -218,7 +217,7 @@ The [hosted verifier tests](tests/test_hosted_verifiers.py) use temporary SQLite
 ## Scope and limitations
 
 - Successful tests are evidence for the specific lab conditions, **not proof of general production security**.
-- Each live scenario was run once. The offline tests cover the verifier in this repo; the hosted verifier is not in this repository and has no tests here.
+- Each live scenario was run once. The hosted verifier tests use simulated identity and attestation results, so they check the verifier's own logic, not the live GitHub integration.
 - The hosted verifier and disposable endpoints are not provided as a reusable service by this repository.
 - No private credentials or live authorization tokens should be committed or included in screenshots or logs.
 - The scripts are designed for controlled experiments in authorized GitHub Actions environments, not an unauthenticated local demo.
