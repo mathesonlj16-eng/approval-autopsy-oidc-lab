@@ -8,7 +8,7 @@
 
 A small, public security-testing repository exploring how to verify **GitHub Actions job identity** before allowing a build or release operation.
 
-This is an **experimental lab**, not a standalone product or production authorization service. The repository contains test clients and JWT verification logic; some hosted verifier infrastructure and supporting evidence are intentionally maintained outside this repository.
+This is an **experimental lab**, not a standalone product or production authorization service. The repository contains the test clients, JWT verification logic, and the hosted verifier source for Runs 2 and 3.
 
 > **In one line:** a release service should prove *which repository, workflow, commit, run and role* is asking before it ships anything, and refuse everything else. Across three recorded runs, every attack case in this lab was refused and every legitimate request went through.
 
@@ -55,7 +55,7 @@ flowchart LR
         R["release job<br/>(pinned reusable workflow)"]
     end
     I["GitHub OIDC issuer<br/>(signs short-lived tokens)"]
-    V["Verifier<br/>(hosted, outside this repo)"]
+    V["Verifier<br/>(hosted lab service)"]
     S[("Release store")]
 
     B -- "token, audience = build" --> I
@@ -142,7 +142,7 @@ Every row below comes from this repository's own GitHub Actions logs. The images
 ### Not recorded here
 
 - A distinct "changed workflow file" case has no separate run log in this repository. The closest recorded checks are the workflow SHA mismatch (run 1) and the re-run attempt cases (runs 2 and 3).
-- The decision logic for runs 2 and 3 lives in the hosted verifier, which is outside this repo, so those results show what the verifier answered, not code you can inspect here. What "forged" and "mismatched" mean in run 3 is defined by that hosted fixture.
+- Review the [Run 2 verifier](hosted_verifiers/run2.py) and the [Run 3 gateway](hosted_verifiers/run3/ci_gateway.py) and [authorization adapter](hosted_verifiers/run3/ci.py) alongside the recorded results.
 
 ## Run the tests yourself
 
@@ -173,6 +173,8 @@ The lab is a learning exercise and claims no compliance. It relates to these rec
 | SLSA | Verifying which build platform and workflow produced an artifact. The lab checks build identity at release time; it does not produce SLSA provenance. |
 | OWASP Top 10 CI/CD Security Risks | CICD-SEC-2 identity and access management · CICD-SEC-5 pipeline-based access controls · CICD-SEC-6 credential hygiene · CICD-SEC-9 artifact integrity validation |
 | NIST SP 800-171 Rev 3 / Canada's ITSP.10.171 | 03.05.01 and 03.05.02 identify and authenticate users, processes and devices · 03.05.04 replay-resistant authentication |
+
+The [hosted verifier tests](tests/test_hosted_verifiers.py) use temporary SQLite ledgers to check Run 2 JWT replay and single-use approval, and Run 3 concurrent release and approval reuse. They supply synthetic identity and attestation results at the verifier boundaries. The recorded Actions runs exercised the hosted integration.
 
 ## Code map
 
