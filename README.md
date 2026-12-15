@@ -1,5 +1,6 @@
 # Approval Autopsy — GitHub Actions OIDC Lab
 
+[![Verifier tests](https://github.com/mathesonlj16-eng/approval-autopsy-oidc-lab/actions/workflows/tests.yml/badge.svg)](https://github.com/mathesonlj16-eng/approval-autopsy-oidc-lab/actions/workflows/tests.yml)
 ![Python](https://img.shields.io/badge/python-3-3776AB?logo=python&logoColor=white)
 ![GitHub Actions OIDC](https://img.shields.io/badge/GitHub%20Actions-OIDC-2088FF?logo=githubactions&logoColor=white)
 ![Lab runs](https://img.shields.io/badge/recorded%20lab%20runs-3%20passed-3fb950)
@@ -18,8 +19,10 @@ This is an **experimental lab**, not a standalone product or production authoriz
 ## Contents
 
 - [Why this matters](#why-this-matters)
+- [Government and defence relevance](#government-and-defence-relevance)
 - [Threat model](#threat-model)
 - [Results](#results)
+- [Run the tests yourself](#run-the-tests-yourself)
 - [Related security controls](#related-security-controls)
 - [Code map](#code-map)
 - [Scope and limitations](#scope-and-limitations)
@@ -33,6 +36,15 @@ Build pipelines are a favourite target because whatever they release is trusted 
 - **tj-actions/changed-files (2025):** a compromised GitHub Action exposed CI secrets in workflow logs across many repositories.
 
 The common thread is that a release system trusted *where a request seemed to come from* instead of proving it. This lab uses short-lived GitHub OIDC tokens instead of stored secrets, so there is no long-lived credential to steal, and checks every claim against a policy written in advance.
+
+## Government and defence relevance
+
+Software supply chain attacks are a national security problem, and governments have responded with rules for the software they buy. The lab relates to that work; it is not used by, or endorsed by, any government.
+
+- **SolarWinds reached government networks.** The poisoned Orion update gave attackers access inside several US federal departments, which is why build integrity became a policy issue rather than only an engineering one.
+- **US federal software rules.** Executive Order 14028 (2021) led to the NIST Secure Software Development Framework, and software suppliers to US federal agencies now sign CISA's Secure Software Development Attestation, which is based on it. Protecting build environments and verifying releases are among the practices it covers.
+- **Canadian defence suppliers.** The Canadian Program for Cyber Security Certification (CPCSC) uses ITSP.10.171, Canada's version of NIST SP 800-171. Its identification and authentication requirements, including replay-resistant authentication, are the same ideas this lab tests for machine identities in CI.
+- **Two-person integrity.** Military and intelligence systems often require two separate parties to act before something sensitive happens. The lab applies the same idea to releases: the build job cannot release, the release job must come from a separately pinned workflow, and a human approval works once for one exact artifact and run.
 
 ## Threat model
 
@@ -132,6 +144,25 @@ Every row below comes from this repository's own GitHub Actions logs. The images
 - A distinct "changed workflow file" case has no separate run log in this repository. The closest recorded checks are the workflow SHA mismatch (run 1) and the re-run attempt cases (runs 2 and 3).
 - The decision logic for runs 2 and 3 lives in the hosted verifier, which is outside this repo, so those results show what the verifier answered, not code you can inspect here. What "forged" and "mismatched" mean in run 3 is defined by that hosted fixture.
 
+## Run the tests yourself
+
+The verifier in this repo can be checked on any machine, with no GitHub runner, network access or secrets. The tests mint tokens locally with a throwaway RSA key and the verifier's offline issuer, then try 29 cases: genuine build and release tokens, the attack cases above, and unsafe policies the verifier must refuse before trusting any token.
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m pytest -v
+```
+
+| Group | Examples |
+| --- | --- |
+| Accepted | Genuine build token, genuine release token from the pinned reusable workflow, legacy subject format |
+| Denied tokens | Build token used for release, wrong audience, other repository or owner ID, edited workflow, other branch, `pull_request` event, release workflow at another SHA, tampered subject, wrong issuer, expired, missing token ID, bad run attempt, workflow from a fork, another key with the same key ID, unknown key, non-RS256 algorithm |
+| Refused policies | Same audience for build and release, no environment or reusable-workflow separation, reusable workflow pinned without a SHA, two trust sources at once |
+
+Each denied case is checked against the verifier's specific reason, so a test can't pass by failing for the wrong reason. The [Verifier tests](.github/workflows/tests.yml) workflow runs them on every push and pull request.
+
+These tests cover `oidc_verifier.py` only. Replay, approval and artifact checks (runs 2 and 3) happen in the hosted verifier, which is not in this repo.
+
 ## Related security controls
 
 The lab is a learning exercise and claims no compliance. It relates to these recognised practices:
@@ -151,13 +182,14 @@ The lab is a learning exercise and claims no compliance. It relates to these rec
 | [`oidc_probe.py`](oidc_probe.py) | GitHub Actions token requests and negative identity tests |
 | [`alpha-live-client.py`](alpha-live-client.py) | Hosted lab client for approval and authorization cases |
 | [`phase7_client.py`](phase7_client.py) | Disposable-artifact release, replay and substitution test cases |
-| [`.github/workflows/`](.github/workflows/) | GitHub Actions lab workflows |
+| [`tests/`](tests/) | Offline tests for the verifier |
+| [`.github/workflows/`](.github/workflows/) | GitHub Actions lab workflows and the test workflow |
 | [`docs/images/`](docs/images/) | Result images drawn from the recorded run logs |
 
 ## Scope and limitations
 
 - Successful tests are evidence for the specific lab conditions, **not proof of general production security**.
-- Each scenario was run once. There is no automated regression suite, and the hosted verifier is not in this repository.
+- Each live scenario was run once. The offline tests cover the verifier in this repo; the hosted verifier is not in this repository and has no tests here.
 - The hosted verifier and disposable endpoints are not provided as a reusable service by this repository.
 - No private credentials or live authorization tokens should be committed or included in screenshots or logs.
 - The scripts are designed for controlled experiments in authorized GitHub Actions environments, not an unauthenticated local demo.
