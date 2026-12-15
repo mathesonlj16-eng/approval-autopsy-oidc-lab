@@ -19,6 +19,7 @@ This is an **experimental lab**, not a standalone product or production authoriz
 ## Contents
 
 - [Why this matters](#why-this-matters)
+- [Government and defence relevance](#government-and-defence-relevance)
 - [Threat model](#threat-model)
 - [Results](#results)
 - [Run the tests yourself](#run-the-tests-yourself)
@@ -35,6 +36,15 @@ Build pipelines are a favourite target because whatever they release is trusted 
 - **tj-actions/changed-files (2025):** a compromised GitHub Action exposed CI secrets in workflow logs across many repositories.
 
 The common thread is that a release system trusted *where a request seemed to come from* instead of proving it. This lab uses short-lived GitHub OIDC tokens instead of stored secrets, so there is no long-lived credential to steal, and checks every claim against a policy written in advance.
+
+## Government and defence relevance
+
+Software supply chain attacks are a national security problem, and governments have responded with rules for the software they buy. The lab relates to that work; it is not used by, or endorsed by, any government.
+
+- **SolarWinds reached government networks.** The poisoned Orion update gave attackers access inside several US federal departments, which is why build integrity became a policy issue rather than only an engineering one.
+- **US federal software rules.** Executive Order 14028 (2021) led to the NIST Secure Software Development Framework, and software suppliers to US federal agencies now sign CISA's Secure Software Development Attestation, which is based on it. Protecting build environments and verifying releases are among the practices it covers.
+- **Canadian defence suppliers.** The Canadian Program for Cyber Security Certification (CPCSC) uses ITSP.10.171, Canada's version of NIST SP 800-171. Its identification and authentication requirements, including replay-resistant authentication, are the same ideas this lab tests for machine identities in CI.
+- **Two-person integrity.** Military and intelligence systems often require two separate parties to act before something sensitive happens. The lab applies the same idea to releases: the build job cannot release, the release job must come from a separately pinned workflow, and a human approval works once for one exact artifact and run.
 
 ## Threat model
 
