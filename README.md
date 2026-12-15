@@ -1,6 +1,8 @@
 # Approval Autopsy — GitHub Actions OIDC Lab
 
 [![Verifier tests](https://github.com/mathesonlj16-eng/approval-autopsy-oidc-lab/actions/workflows/tests.yml/badge.svg)](https://github.com/mathesonlj16-eng/approval-autopsy-oidc-lab/actions/workflows/tests.yml)
+[![CodeQL](https://github.com/mathesonlj16-eng/approval-autopsy-oidc-lab/actions/workflows/codeql.yml/badge.svg)](https://github.com/mathesonlj16-eng/approval-autopsy-oidc-lab/actions/workflows/codeql.yml)
+[![OpenSSF Scorecard](https://api.securityscorecards.dev/projects/github.com/mathesonlj16-eng/approval-autopsy-oidc-lab/badge)](https://scorecard.dev/viewer/?uri=github.com/mathesonlj16-eng/approval-autopsy-oidc-lab)
 ![Python](https://img.shields.io/badge/python-3-3776AB?logo=python&logoColor=white)
 ![GitHub Actions OIDC](https://img.shields.io/badge/GitHub%20Actions-OIDC-2088FF?logo=githubactions&logoColor=white)
 ![Lab runs](https://img.shields.io/badge/recorded%20lab%20runs-3%20passed-3fb950)
@@ -23,6 +25,7 @@ This is an **experimental lab**, not a standalone product or production authoriz
 - [Threat model](#threat-model)
 - [Results](#results)
 - [Run the tests yourself](#run-the-tests-yourself)
+- [How this repo protects itself](#how-this-repo-protects-itself)
 - [Related security controls](#related-security-controls)
 - [Code map](#code-map)
 - [Scope and limitations](#scope-and-limitations)
@@ -163,6 +166,29 @@ Each denied case is checked against the verifier's specific reason, so a test ca
 
 These tests cover `oidc_verifier.py` only. Replay, approval and artifact checks (runs 2 and 3) happen in the hosted verifier, which is not in this repo.
 
+## How this repo protects itself
+
+A repo about build identity should hold itself to the same standard.
+
+| Practice | How it's done here |
+| --- | --- |
+| Least-privilege workflows | Every workflow starts from `permissions: {}` and grants each job only what it needs. |
+| Pinned dependencies | Third-party actions are pinned to full commit SHAs; Python packages are pinned to exact versions. |
+| Code scanning | [CodeQL](.github/workflows/codeql.yml) scans the Python code and the workflows themselves on every push, pull request and week. |
+| Public security score | [OpenSSF Scorecard](.github/workflows/scorecard.yml) grades the repo's practices and publishes the result behind the badge above. |
+| Signed releases | Tagging a version runs the [Signed release](.github/workflows/release.yml) workflow: it runs the tests, builds a source archive and signs SLSA build provenance for it with the workflow's own OIDC identity. |
+| Updates and reports | Dependabot checks pinned packages and actions monthly; [SECURITY.md](SECURITY.md) says how to report a weakness privately. |
+
+To check that a release archive came from this repo's release workflow and was not changed afterwards:
+
+```bash
+gh attestation verify approval-autopsy-oidc-lab-v1.0.0.tar.gz \
+  --repo mathesonlj16-eng/approval-autopsy-oidc-lab \
+  --signer-workflow mathesonlj16-eng/approval-autopsy-oidc-lab/.github/workflows/release.yml
+```
+
+This is the same idea the lab tests, applied to the lab itself: the signature names the repository, workflow and commit that built the file.
+
 ## Related security controls
 
 The lab is a learning exercise and claims no compliance. It relates to these recognised practices:
@@ -170,7 +196,7 @@ The lab is a learning exercise and claims no compliance. It relates to these rec
 | Framework | Related items |
 | --- | --- |
 | NIST SSDF (SP 800-218) | PO.5 secure build environments · PS.1 protect code from tampering · PS.2 verify release integrity |
-| SLSA | Verifying which build platform and workflow produced an artifact. The lab checks build identity at release time; it does not produce SLSA provenance. |
+| SLSA | Verifying which build platform and workflow produced an artifact. The lab checks build identity at release time, and this repo's own releases carry signed SLSA build provenance. |
 | OWASP Top 10 CI/CD Security Risks | CICD-SEC-2 identity and access management · CICD-SEC-5 pipeline-based access controls · CICD-SEC-6 credential hygiene · CICD-SEC-9 artifact integrity validation |
 | NIST SP 800-171 Rev 3 / Canada's ITSP.10.171 | 03.05.01 and 03.05.02 identify and authenticate users, processes and devices · 03.05.04 replay-resistant authentication |
 
@@ -183,7 +209,8 @@ The lab is a learning exercise and claims no compliance. It relates to these rec
 | [`alpha-live-client.py`](alpha-live-client.py) | Hosted lab client for approval and authorization cases |
 | [`phase7_client.py`](phase7_client.py) | Disposable-artifact release, replay and substitution test cases |
 | [`tests/`](tests/) | Offline tests for the verifier |
-| [`.github/workflows/`](.github/workflows/) | GitHub Actions lab workflows and the test workflow |
+| [`.github/workflows/`](.github/workflows/) | GitHub Actions lab workflows, plus tests, CodeQL, Scorecard and signed release |
+| [`SECURITY.md`](SECURITY.md) | How to report a weakness privately |
 | [`docs/images/`](docs/images/) | Result images drawn from the recorded run logs |
 
 ## Scope and limitations
