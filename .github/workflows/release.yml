@@ -1,0 +1,42 @@
+name: Signed release
+on:
+  push:
+    tags: ['v*']
+permissions: {}
+jobs:
+  release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      id-token: write
+      attestations: write
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Run the verifier tests before releasing
+        run: |
+          python -m pip install -r requirements-dev.txt
+          python -m pytest -q
+      - name: Build the source archive
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          mkdir dist
+          git archive --format=tar.gz --prefix="approval-autopsy-oidc-lab-$TAG/" \
+            -o "dist/approval-autopsy-oidc-lab-$TAG.tar.gz" "$GITHUB_SHA"
+          (cd dist && sha256sum ./*.tar.gz > SHA256SUMS)
+      - id: attest
+        uses: actions/attest-build-provenance@4d101475d8b20a2381f78447822ac1eab6504dd8 # v4.2.2
+        with:
+          subject-path: dist/*.tar.gz
+      - name: Publish the release with its provenance bundle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          BUNDLE: ${{ steps.attest.outputs.bundle-path }}
+        run: |
+          cp "$BUNDLE" "dist/approval-autopsy-oidc-lab-$TAG.intoto.jsonl"
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --title "$TAG" \
+            --notes "Source archive with SLSA build provenance signed by GitHub Actions. Verify with: gh attestation verify approval-autopsy-oidc-lab-$TAG.tar.gz --repo $GITHUB_REPOSITORY"
